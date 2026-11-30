@@ -36,7 +36,7 @@ pub fn check() -> Result<Option<Update>, String> {
     Ok(pick_update(&json, env!("CARGO_PKG_VERSION")))
 }
 
-/// 下載並驗證安裝程式，驗證通過才執行。成功回傳後呼叫端要立刻結束程式。
+/// 下載並比對檢查碼，相符才執行。檢查碼跟安裝檔都來自 GitHub，只防下載損壞，不防 Release 被換掉。成功回傳後呼叫端要立刻結束程式。
 pub fn install(update: &Update) -> Result<(), String> {
     let expected = update.sha256.as_deref().ok_or("這個版本缺少檢查碼，請到下載頁手動更新")?;
     let path = temp_file(UPDATE_EXE);
