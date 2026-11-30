@@ -7,8 +7,12 @@ $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 $iscc = (Get-Command ISCC -ErrorAction SilentlyContinue).Source
-if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
-if (-not (Test-Path $iscc)) { throw "找不到 ISCC.exe,請先安裝 Inno Setup 6" }
+if (-not $iscc) {
+  # 系統安裝在 Program Files (x86);每使用者安裝在 %LOCALAPPDATA%\Programs
+  $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $iscc) { throw "找不到 ISCC.exe,請先安裝 Inno Setup 6" }
 if (git status --porcelain src-tauri) { throw "src-tauri 有未提交的改動，請先 commit 或 stash" }
 
 $cargo = (Resolve-Path "src-tauri\Cargo.toml").Path
