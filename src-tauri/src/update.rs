@@ -14,6 +14,8 @@ use crate::platform;
 /// 傳給安裝程式的參數：不顯示任何視窗、不重開機，/UPDATE 讓它等 Pathie 結束並在裝完後重新啟動
 const INSTALLER_ARGS: &str = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE";
 
+const UPDATE_EXE: &str = "Pathie-Update.exe";
+
 fn temp_file(name: &str) -> PathBuf {
     std::env::temp_dir().join(name)
 }
@@ -37,7 +39,7 @@ pub fn check() -> Result<Option<Update>, String> {
 /// 下載並驗證安裝程式，驗證通過才執行。成功回傳後呼叫端要立刻結束程式。
 pub fn install(update: &Update) -> Result<(), String> {
     let expected = update.sha256.as_deref().ok_or("這個版本缺少檢查碼，請到下載頁手動更新")?;
-    let path = temp_file("Pathie-Update.exe");
+    let path = temp_file(UPDATE_EXE);
     platform::download(&update.download_url, &path).map_err(|e| format!("下載失敗：{e}"))?;
     let actual = std::fs::read(&path).map(|b| hex(&Sha256::digest(&b)));
     if actual.as_deref().ok() != Some(expected) {
@@ -46,6 +48,11 @@ pub fn install(update: &Update) -> Result<(), String> {
     }
     platform::run_installer(&path, INSTALLER_ARGS);
     Ok(())
+}
+
+/// 刪掉上次更新留下的安裝檔（安裝程式無法刪自己）；還在執行中就刪不掉，下次再說
+pub fn cleanup() {
+    let _ = std::fs::remove_file(temp_file(UPDATE_EXE));
 }
 
 fn hex(bytes: &[u8]) -> String {

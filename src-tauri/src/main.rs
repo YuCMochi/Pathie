@@ -75,6 +75,7 @@ fn main() {
                 platform::set_startup(true);
             }
             tray::setup(app)?;
+            update::cleanup();
 
             // 關閉設定視窗只是隱藏，程式繼續在系統匣
             if let Some(win) = app.get_webview_window("settings") {
