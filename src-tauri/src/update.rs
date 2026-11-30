@@ -27,6 +27,10 @@ pub fn check() -> Result<Option<Update>, String> {
     let _ = std::fs::remove_file(&path);
     let json: serde_json::Value =
         serde_json::from_slice(&body.map_err(|e| e.to_string())?).map_err(|_| "GitHub 回應格式不正確".to_owned())?;
+    // 限流等錯誤回的是 {"message": ...}，不能當成「已是最新版本」
+    if !json.is_array() {
+        return Err("GitHub 暫時無法回應，請稍後再試".into());
+    }
     Ok(pick_update(&json, env!("CARGO_PKG_VERSION")))
 }
 
