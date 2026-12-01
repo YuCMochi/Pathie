@@ -3,6 +3,20 @@
 Windows 系統匣小工具：偵測剪貼簿內容，若是有效的絕對路徑或 http(s) 網址就自動開啟。
 Rust + Tauri 2 後端，React 前端（設定視窗與開啟成功浮窗）。方向與待辦見 BACKLOG.md。
 
+## 協作規則
+- 一律用繁體中文回覆。
+- 新功能、架構調整：先說明方案、確認方向再實作；前提不確定就問，不自行假設。小修改（改字、調欄位、單點 bug）直接做。
+- Git 細節見 `git-workflow-mochi` skill。硬規則：只 stage 自己改的檔案（禁止 `git add -A`、`git commit -a`）；
+  merge 一律 `--no-ff`；push、force push、reset --hard、刪分支、改寫已 push 歷史先問；分支名 `feat/xxx`、`fix/xxx`、`docs/xxx`。
+- commit 前跑：改 Rust 跑 `cd src-tauri && cargo test`，改前端跑 `npm run build`。
+- BACKLOG.md 屬於 Mochi，處理方式見 `backlog-mochi` skill；「記一下：xxx」直接加到 Ideas。
+- 歷史以 git log 為準，不另寫歷程或說明文件。本檔保持 100 行內、不貼程式碼。
+- 一段開發結束時，檢查本檔的結構、慣例、產品決策是否因這次改動過時，過時就順手更新。
+
+## 產品決策（改之前先問）
+- 不打擾：更新只在「關於」頁手動檢查，啟動時不檢查、不通知；不做失敗提示（太吵）。
+- 視覺／UI 重做：等 Mochi 先做出 mock，之前不動視覺相關程式碼。
+
 ## 結構
 - `src-tauri/src/logic.rs`：純邏輯（解析路徑/網址、安全判斷、頻率上限），不碰 Win32，含多數測試
 - `src-tauri/src/platform.rs`：Win32 層（剪貼簿監聽、ShellExecute、開機啟動、舊登錄檔設定）；日後 Mac 版換這層
