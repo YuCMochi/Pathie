@@ -6,12 +6,22 @@ Rust + Tauri 2 後端，React 前端（設定視窗與開啟成功浮窗）。�
 ## 協作規則
 - 一律用繁體中文回覆。
 - 新功能、架構調整：先說明方案、確認方向再實作；前提不確定就問，不自行假設。小修改（改字、調欄位、單點 bug）直接做。
-- Git 細節見 `git-workflow-mochi` skill。硬規則：只 stage 自己改的檔案（禁止 `git add -A`、`git commit -a`）；
-  merge 一律 `--no-ff`；push、force push、reset --hard、刪分支、改寫已 push 歷史先問；分支名 `feat/xxx`、`fix/xxx`、`docs/xxx`。
-- commit 前跑：改 Rust 跑 `cd src-tauri && cargo test`，改前端跑 `npm run build`。
-- BACKLOG.md 屬於 Mochi，處理方式見 `backlog-mochi` skill；「記一下：xxx」直接加到 Ideas。
 - 歷史以 git log 為準，不另寫歷程或說明文件。本檔保持 100 行內、不貼程式碼。
-- 一段開發結束時，檢查本檔的結構、慣例、產品決策是否因這次改動過時，過時就順手更新。
+
+## Git
+- 開工先 `git status`；session 前就有的未提交改動是 Mochi 手改的，先告知，不併入自己的 commit
+  （同檔混在一起用 `git add -p` 分開，分不開就問）。改既有功能前先看相關檔案的 `git log`。
+- 原子化 commit：一件事一個、可單獨 revert；重構與功能分開；完成一個邏輯單元就 commit。
+- 只 stage 自己改的檔案，禁止 `git add -A`、`git commit -a`。commit 前跑：改 Rust 跑 `cd src-tauri && cargo test`，改前端跑 `npm run build`。
+- 訊息：中文一行說做了什麼；原因從 diff 看不出來時才寫 body。
+- 分支用英文加類型前綴：`feat/xxx`、`fix/xxx`、`docs/xxx`。merge 一律 `--no-ff`，不 squash、不 rebase。
+- push、force push、reset --hard、刪分支、改寫已 push 歷史：先問 Mochi。
+
+## BACKLOG.md（屬於 Mochi）
+- 分 Now / Next / Ideas / Parked，每項一行，不寫規格。
+- 「記一下：xxx」→ 直接加到 Ideas，不用確認。不自行移動項目，不自行加到 Now / Next。
+- 一段開發結束：刪掉已完成項目；新發現的待辦只提建議；檢查本檔的結構、慣例、產品決策是否過時，過時就更新。
+- 問下一步：讀 BACKLOG.md 和近期 git log，比較優先序，指出依賴或可合併處。
 
 ## 產品決策（改之前先問）
 - 不打擾：更新只在「關於」頁手動檢查，啟動時不檢查、不通知；不做失敗提示（太吵）。
