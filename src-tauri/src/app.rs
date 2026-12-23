@@ -1,6 +1,7 @@
 // 應用程式狀態與剪貼簿處理流程。
 
 use std::collections::VecDeque;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, RwLock};
 use std::time::Instant;
@@ -9,7 +10,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::NotificationExt;
 
 use crate::logic::{decide, is_unc, normalize, parse_url, rate_exceeded, Act, Update};
-use crate::platform::{foreground_is_browser, reveal, shell_open};
+use crate::platform::{bring_folder_to_front, foreground_is_browser, reveal, shell_open};
 use crate::settings::Settings;
 use crate::toast;
 use crate::tray;
@@ -92,6 +93,13 @@ fn act_on(app: &AppHandle, cfg: &Settings, target: String, act: Act) {
     match act {
         Act::Open => shell_open(&target),
         Act::Reveal => reveal(&target),
+    }
+    let folder = match act {
+        Act::Open => Some(Path::new(&target)).filter(|p| p.is_dir()),
+        Act::Reveal => Path::new(&target).parent(),
+    };
+    if let Some(folder) = folder {
+        bring_folder_to_front(folder.to_string_lossy().into_owned());
     }
     if cfg.show_toast {
         let label = match act {

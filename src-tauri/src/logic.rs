@@ -133,6 +133,12 @@ pub fn is_unc(p: &Path) -> bool {
     p.as_os_str().to_string_lossy().starts_with(r"\\")
 }
 
+/// 兩個路徑字串是否指同一個資料夾（不分大小寫，忽略結尾的 `\`）；只比字串，不碰檔案系統
+pub fn same_folder(a: &str, b: &str) -> bool {
+    let key = |s: &str| s.trim_end_matches('\\').to_lowercase();
+    key(a) == key(b)
+}
+
 /// 決定要對這個路徑做什麼；None 表示不處理。
 ///
 /// 只接受絕對路徑，避免裸檔名（如 gpedit.msc）靠工作目錄湊巧命中系統指令。
@@ -229,6 +235,13 @@ mod tests {
         // 最早那筆滿 60 秒後滑出，空出一格
         assert!(!rate_exceeded(&mut q, t0 + Duration::from_secs(60), 3));
         assert!(rate_exceeded(&mut q, t0 + Duration::from_secs(60), 3));
+    }
+    #[test]
+    fn same_folder_ignores_case_and_trailing_slash() {
+        assert!(same_folder(r"C:\Users\Me", r"c:\users\me\"));
+        assert!(same_folder(r"C:\", "C:"));
+        assert!(same_folder(r"E:\作品整理", r"E:\作品整理\"));
+        assert!(!same_folder(r"C:\a", r"C:\a\b"));
     }
     #[test]
     fn rejects_non_paths() {

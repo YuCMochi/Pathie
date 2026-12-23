@@ -2,21 +2,26 @@
 
 use std::cell::RefCell;
 use std::path::PathBuf;
+use std::time::Duration;
 
-use windows::core::{w, PCWSTR, PWSTR};
+use windows::core::{w, Interface, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::Urlmon::URLDownloadToFileW;
-use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_MULTITHREADED};
 use windows::Win32::System::DataExchange::AddClipboardFormatListener;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
 use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
-use windows::Win32::UI::Shell::{ILCreateFromPathW, ILFree, PathCreateFromUrlW, SHOpenFolderAndSelectItems, ShellExecuteW};
+use windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_MOUSE};
+use windows::Win32::UI::Shell::{
+    ILCreateFromPathW, ILFree, IShellWindows, IWebBrowser2, PathCreateFromUrlW, SHOpenFolderAndSelectItems, ShellExecuteW,
+    ShellWindows,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
 use winreg::RegKey;
 
-use crate::logic::{is_browser_exe, FileAction, RATE_DEFAULT, RATE_OPTIONS};
+use crate::logic::{is_browser_exe, same_folder, FileAction, RATE_DEFAULT, RATE_OPTIONS};
 use crate::settings::Settings;
 
 // 開機自動啟動 (Run 值)
@@ -78,6 +83,55 @@ fn shell_execute(target: &str, params: Option<&str>) {
             SW_SHOWNORMAL,
         );
     }
+}
+
+/// 等檔案總管開好 `folder` 的視窗，沒在最前面就拉上來（在背景執行緒進行，不卡剪貼簿監聽）。
+///
+/// Pathie 在背景執行，Windows 的前景鎖定不讓背景程式觸發的視窗搶到前面，只會閃工作列。
+/// 不在開啟前用 AllowSetForegroundWindow 授權：使用者下一次輸入（放開 Ctrl+C）就會失效。
+pub fn bring_folder_to_front(folder: String) {
+    std::thread::spawn(move || unsafe {
+        if CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_err() {
+            return;
+        }
+        // 檔案總管開新視窗要一點時間；最多等 3 秒，之後才出現的就不管，免得打斷使用者
+        for _ in 0..30 {
+            std::thread::sleep(Duration::from_millis(100));
+            let windows = folder_windows(&folder).unwrap_or_default();
+            let Some(&hwnd) = windows.last() else { continue };
+            if windows.contains(&GetForegroundWindow()) || force_foreground(hwnd) {
+                break;
+            }
+        }
+        CoUninitialize();
+    });
+}
+
+/// 目前顯示 `folder` 的檔案總管視窗
+unsafe fn folder_windows(folder: &str) -> windows::core::Result<Vec<HWND>> {
+    let shell: IShellWindows = CoCreateInstance(&ShellWindows, None, CLSCTX_ALL)?;
+    let mut found = Vec::new();
+    for i in 0..shell.Count()? {
+        // 視窗可能剛好關閉或還沒準備好，跳過就好
+        let Ok(browser) = shell.Item(&i.into()).and_then(|d| d.cast::<IWebBrowser2>()) else { continue };
+        let (Ok(url), Ok(hwnd)) = (browser.LocationURL(), browser.HWND()) else { continue };
+        if url_to_path(&url.to_string()).is_some_and(|p| same_folder(&p, folder)) {
+            found.push(HWND(hwnd.0 as *mut _));
+        }
+    }
+    Ok(found)
+}
+
+/// 把視窗拉到最前面；回傳是否成功
+unsafe fn force_foreground(hwnd: HWND) -> bool {
+    if IsIconic(hwnd).as_bool() {
+        let _ = ShowWindow(hwnd, SW_RESTORE);
+    }
+    // 只有「最後收到輸入的程式」能設定前景視窗，所以先送一個不移動、不按鍵的空滑鼠輸入取得資格
+    let input = INPUT { r#type: INPUT_MOUSE, ..Default::default() };
+    SendInput(&[input], size_of::<INPUT>() as i32);
+    let _ = SetForegroundWindow(hwnd);
+    GetForegroundWindow() == hwnd
 }
 
 /// `new Uri(x).LocalPath` 的對應 API：percent-decoding 與 UNC 都交給 shlwapi，
